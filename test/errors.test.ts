@@ -101,7 +101,7 @@ describe('fake DOM', () => {
   });
   it('rejects non-function listeners with a friendly-mapped error', () => {
     const d = new FakeDom([{ id: 'b', tag: 'button' }]);
-    expect(() => d.document.getElementById('b')!.addEventListener('click', undefined as never)).toThrow(/necesita una función/);
+    expect(() => d.document.getElementById('b')!.addEventListener('click', undefined as never)).toThrow(/needs a function/);
   });
 });
 

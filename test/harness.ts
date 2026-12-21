@@ -19,7 +19,7 @@ export async function runLocal(level: Level, code: string, stage: 'break' | 'fix
   const fetchFake = (url: string) =>
     new Promise((resolve, reject) =>
       setTimeout(() => {
-        if (!(url in mock)) return reject(new Error(`404: no hay nada en "${url}"`));
+        if (!(url in mock)) return reject(new Error(`404: nothing at "${url}"`));
         resolve({ ok: true, json: async () => structuredClone(mock[url]) });
       }, 5),
     );
