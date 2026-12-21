@@ -3,6 +3,9 @@
 // the page uses. The page terminates it if it hangs.
 import { FakeDom, buildSource, show, type ElSpec } from './sandbox-core';
 import { lineFromStack } from './errors';
+import { lockWorkerGlobals } from './worker-lock';
+
+lockWorkerGlobals();
 
 interface RunMsg {
   type: 'run';
