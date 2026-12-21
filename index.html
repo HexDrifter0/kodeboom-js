@@ -11,6 +11,8 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="canonical" href="https://kodeboom-js.pages.dev/" />
+    <!--HREFLANG-->
+    <meta property="og:locale" content="es" />
     <meta property="og:title" content="Kodeboom JS: aprende JavaScript rompiéndolo" />
     <meta property="og:description" content="Rompe el código, lee el error de colega a colega, arréglalo. 12 niveles y un proyecto final." />
     <meta property="og:image" content="https://kodeboom-js.pages.dev/og.jpg" />
@@ -18,29 +20,29 @@
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
-    <a class="skip" href="#code">Saltar al editor</a>
+    <a class="skip" href="#code" data-i18n="skip">Saltar al editor</a>
     <header class="top">
-      <a class="brand" href="https://kodeboom.pages.dev/" aria-label="Kodeboom, volver al roadmap">
+      <a id="home" class="brand" href="https://kodeboom.pages.dev/" aria-label="Kodeboom, volver al roadmap" data-i18n-aria="home">
         <img src="/icon-64.png" width="36" height="36" alt="" />
         <span class="brand-name">KODEBOOM</span><span class="brand-lang">JS</span>
       </a>
-      <div class="stats" aria-label="Tu progreso">
-        <span class="stat" title="Niveles terminados">🏁 <b id="stat-done">0/13</b></span>
-        <span class="stat" title="Cosas que has roto">💥 <b id="stat-crashes">0</b></span>
-        <span class="stat" title="Experiencia">⚡ <b id="stat-xp">0</b> XP</span>
+      <div class="stats" aria-label="Tu progreso" data-i18n-aria="progress">
+        <span class="stat" title="Niveles terminados" data-i18n-title="statDone">🏁 <b id="stat-done">0/13</b></span>
+        <span class="stat" title="Cosas que has roto" data-i18n-title="statCrashes">💥 <b id="stat-crashes">0</b></span>
+        <span class="stat" title="Experiencia" data-i18n-title="statXp">⚡ <b id="stat-xp">0</b> XP</span>
       </div>
-      <div id="theme-host"></div>
-      <button id="map-toggle" class="btn btn-ghost map-toggle" aria-controls="sidebar">Niveles</button>
+      <div class="pickers"><div id="lang-host"></div><div id="theme-host"></div></div>
+      <button id="map-toggle" class="btn btn-ghost map-toggle" aria-controls="sidebar" data-i18n="levels">Niveles</button>
       <div class="bar" aria-hidden="true"><div id="bar-fill" class="bar-fill"></div></div>
     </header>
 
     <div class="layout">
-      <aside id="sidebar" class="sidebar" aria-label="Niveles">
+      <aside id="sidebar" class="sidebar" aria-label="Niveles" data-i18n-aria="levels">
         <ol id="map" class="map"></ol>
         <div class="save-box">
-          <p>Tu progreso se guarda solo en este navegador.</p>
-          <button id="export" class="btn btn-ghost btn-sm">Descargar progreso</button>
-          <button id="import" class="btn btn-ghost btn-sm">Cargar progreso</button>
+          <p data-i18n="saveNote">Tu progreso se guarda solo en este navegador.</p>
+          <button id="export" class="btn btn-ghost btn-sm" data-i18n="export">Descargar progreso</button>
+          <button id="import" class="btn btn-ghost btn-sm" data-i18n="import">Cargar progreso</button>
           <input id="import-file" type="file" accept="application/json,.json" hidden />
         </div>
       </aside>
@@ -53,31 +55,31 @@
         </section>
 
         <section class="work">
-          <div class="tabs" role="tablist" aria-label="Fases del nivel">
-            <button id="tab-break" class="tab" role="tab" aria-selected="true">1 · Rómpelo 💥</button>
-            <button id="tab-fix" class="tab" role="tab" aria-selected="false">2 · Arréglalo 🔧</button>
+          <div class="tabs" role="tablist" aria-label="Fases del nivel" data-i18n-aria="phases">
+            <button id="tab-break" class="tab" role="tab" aria-selected="true" data-i18n="tabBreak">1 · Rómpelo 💥</button>
+            <button id="tab-fix" class="tab" role="tab" aria-selected="false" data-i18n="tabFix">2 · Arréglalo 🔧</button>
           </div>
           <p id="goal" class="goal" aria-live="polite"></p>
 
           <div class="editor">
             <div id="gutter" class="gutter" aria-hidden="true"></div>
-            <label for="code" class="sr-only">Tu código</label>
+            <label for="code" class="sr-only" data-i18n="yourCode">Tu código</label>
             <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
           </div>
           <div class="actions">
             <button id="run" class="btn btn-run">▶ Ejecutar <kbd>Ctrl+Enter</kbd></button>
-            <button id="reset" class="btn btn-ghost">↺ Empezar de nuevo</button>
+            <button id="reset" class="btn btn-ghost" data-i18n="reset">↺ Empezar de nuevo</button>
           </div>
 
           <div id="verdict" class="verdict" role="status" aria-live="polite" hidden></div>
 
           <div class="out">
             <div id="preview" class="panel preview" hidden>
-              <p class="panel-label">Vista previa</p>
+              <p class="panel-label" data-i18n="preview">Vista previa</p>
               <div id="preview-stage" class="preview-stage"></div>
             </div>
             <div class="panel">
-              <p class="panel-label">Consola</p>
+              <p class="panel-label" data-i18n="console">Consola</p>
               <div id="console" class="console" aria-live="polite"></div>
             </div>
           </div>

@@ -30,3 +30,7 @@ bun run check   # typecheck + 120+ tests + build
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md). MIT licence. Made by [HexDrifter](https://hexdrifter.pages.dev).
+
+## Languages
+
+The site is available in Español, English, Português (BR), Français, Deutsch and Italiano. It picks your browser language and remembers your choice. Add `?lang=en` (or pt, fr, de, it) to any link to force one.
