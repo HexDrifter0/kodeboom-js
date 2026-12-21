@@ -168,3 +168,4 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+@media (max-width: 520px) { .theme-btn { padding: 8px 9px; } .brand-name { display: none; } }

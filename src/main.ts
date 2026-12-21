@@ -4,9 +4,11 @@ import '@fontsource/space-grotesk/700.css';
 import '@fontsource/jetbrains-mono/400.css';
 import './theme.css';
 import './style.css';
-import { LEVELS, type Level, type Stage } from './levels';
+import { localizeLevels, nudgeText, type Level, type Stage } from './levels';
 import { Runner, type RunResult } from './runner';
-import { friendly } from './errors';
+import { friendly, setErrorPack } from './errors';
+import { applyMeta, currentLocale, fill, mountLangPicker } from './i18n';
+import { PACKS, COURSE } from './locales';
 import { applyTheme, mountThemePicker, readChoice } from './theme';
 import type { ElSnap } from './sandbox-core';
 import { STYLE_WHITELIST } from './sandbox-core';
@@ -19,6 +21,12 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   if (text !== undefined) e.textContent = text;
   return e;
 };
+
+const LOC = currentLocale();
+const PK = PACKS[LOC];
+const U = PK.ui;
+setErrorPack(PK.errors);
+const LEVELS: Level[] = localizeLevels(PK.levels, PK.code);
 
 let P: Progress = load();
 const runner = new Runner();
@@ -65,7 +73,7 @@ function renderMap() {
     if (l.final) b.classList.add('final');
     b.disabled = !unlocked(l);
     b.append(el('span', 'node-n', l.final ? '★' : String(l.n)), el('span', 'node-t', l.title), el('span', 'node-tag', l.tag));
-    b.setAttribute('aria-label', `Nivel ${l.n}: ${l.title}${b.disabled ? ' (bloqueado)' : ''}`);
+    b.setAttribute('aria-label', `${fill(U.level, { n: l.n })}: ${l.title}${b.disabled ? U.locked : ''}`);
     b.addEventListener('click', () => openLevel(l));
     li.append(b);
     ol.append(li);
@@ -161,7 +169,7 @@ function showError(err: RunResult['error']) {
   card.replaceChildren(
     el('p', 'v-title', `💥 ${f.title}`),
     el('p', 'v-hint', f.hint),
-    el('p', 'v-real', `${f.real}${f.line ? ` (línea ${f.line})` : ''}`),
+    el('p', 'v-real', `${f.real}${f.line ? ` (${fill(U.line, { n: f.line })})` : ''}`),
   );
   markLine(f.line);
 }
@@ -170,10 +178,10 @@ function showWin(st: Stage) {
   const card = $('#verdict');
   card.hidden = false;
   card.dataset.tone = 'win';
-  const next = el('button', 'btn btn-go', stage === 'break' ? 'Ahora, arréglalo →' : current.final ? 'Ver el roadmap' : 'Siguiente nivel →');
+  const next = el('button', 'btn btn-go', stage === 'break' ? U.nextFix : current.final ? U.toRoadmap : U.nextLevel);
   next.addEventListener('click', () => {
     if (stage === 'break') setStage('fix');
-    else if (current.final) location.href = 'https://kodeboom.pages.dev/';
+    else if (current.final) location.href = `https://kodeboom.pages.dev/?lang=${LOC}`;
     else openLevel(LEVELS[current.n]);
   });
   card.replaceChildren(el('p', 'v-title', st.win), next);
@@ -184,7 +192,7 @@ function showNudge(text: string) {
   const card = $('#verdict');
   card.hidden = false;
   card.dataset.tone = 'nudge';
-  card.replaceChildren(el('p', 'v-title', '🤏 Casi.'), el('p', 'v-hint', text));
+  card.replaceChildren(el('p', 'v-title', U.almost), el('p', 'v-hint', text));
 }
 
 function boom() {
@@ -235,10 +243,10 @@ async function run() {
   if (r.error) {
     P.crashes++;
     boom();
-    if (P.crashes === 1) award('first', 'Primer crash');
-    if (P.crashes === 25) award('25', '25 cosas rotas');
+    if (P.crashes === 1) award('first', U.bFirst);
+    if (P.crashes === 25) award('25', U.b25);
     const k = friendly(r.error).kind;
-    if (k === 'timeout') award('loop', 'Bucle infinito domado');
+    if (k === 'timeout') award('loop', U.bLoop);
   }
   let passed = false;
   try {
@@ -255,15 +263,15 @@ async function run() {
     if (stage === 'fix' && !rec.fixed) {
       rec.fixed = true;
       P.xp += 25;
-      if (current.final) award('final', 'Proyecto final terminado');
-      if (LEVELS.every((l) => P.levels[l.id]?.fixed)) award('all', 'JavaScript completado');
+      if (current.final) award('final', U.bFinal);
+      if (LEVELS.every((l) => P.levels[l.id]?.fixed)) award('all', fill(U.bAll, { lang: COURSE }));
     }
     if (r.error && stage === 'break') {
       // Show both: the friendly error AND the win.
       showError(r.error);
       const card = $('#verdict');
       const winP = el('p', 'v-win', `✅ ${st.win}`);
-      const next = el('button', 'btn btn-go', 'Ahora, arréglalo →');
+      const next = el('button', 'btn btn-go', U.nextFix);
       next.addEventListener('click', () => setStage('fix'));
       card.append(winP, next);
       card.dataset.tone = 'broke';
@@ -271,8 +279,8 @@ async function run() {
   } else if (r.error) {
     showError(r.error);
   } else {
-    const n = st.nudge?.(r, code);
-    showNudge(n ?? (stage === 'break' ? 'Eso no lo ha roto como te pido. Lee el reto otra vez.' : 'Todavía no es lo que pide el reto. Lee el objetivo otra vez.'));
+    const n = nudgeText(st, st.nudge?.(r, code) ?? null);
+    showNudge(n ?? (stage === 'break' ? U.nudgeBreak : U.nudgeFix));
   }
   save(P);
   renderStats();
@@ -309,7 +317,7 @@ function openLevel(l: Level) {
   current = l;
   P.last = l.id;
   save(P);
-  $('#lvl-n').textContent = l.final ? 'FINAL' : `NIVEL ${l.n}`;
+  $('#lvl-n').textContent = l.final ? U.final : fill(U.levelUpper, { n: l.n });
   $('#lvl-title').textContent = l.title;
   const learn = $('#learn');
   learn.replaceChildren(...l.learn.map((t) => {
@@ -335,7 +343,7 @@ function openLevel(l: Level) {
 }
 
 function resetCode() {
-  if (!confirm('¿Volver al código del principio de este nivel?')) return;
+  if (!confirm(U.resetConfirm)) return;
   delete P.code[current.id];
   save(P);
   editor().value = current.starter;
@@ -343,10 +351,25 @@ function resetCode() {
   clearOut();
 }
 
+// ---------- static text ----------
+function translateStatic() {
+  const ui = U as unknown as Record<string, string>;
+  document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((e) => { const v = ui[e.dataset.i18n!]; if (typeof v === 'string') e.textContent = v; });
+  document.querySelectorAll<HTMLElement>('[data-i18n-aria]').forEach((e) => { const v = ui[e.dataset.i18nAria!]; if (v) e.setAttribute('aria-label', v); });
+  document.querySelectorAll<HTMLElement>('[data-i18n-title]').forEach((e) => { const v = ui[e.dataset.i18nTitle!]; if (v) e.title = v; });
+  const run = $('#run');
+  run.replaceChildren(document.createTextNode(`${U.run} `), el('kbd', '', 'Ctrl+Enter'));
+  $<HTMLAnchorElement>('#home').href = `https://kodeboom.pages.dev/?lang=${LOC}`;
+  applyMeta(LOC, location.origin + '/', PK.meta);
+  document.documentElement.removeAttribute('data-i18n-wait');
+}
+
 // ---------- boot ----------
 function boot() {
   applyTheme(readChoice(localStorage));
-  mountThemePicker($('#theme-host'));
+  translateStatic();
+  mountLangPicker($('#lang-host'), LOC, U.langMenu);
+  mountThemePicker($('#theme-host'), { label: U.theme, menu: U.themeMenu, names: U.themes });
   setupEditor();
   $('#run').addEventListener('click', () => void run());
   $('#reset').addEventListener('click', resetCode);
@@ -357,7 +380,7 @@ function boot() {
     const blob = new Blob([exportProgress(P)], { type: 'application/json' });
     const a = el('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'kodeboom-progreso.json';
+    a.download = `${U.fileName}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
@@ -367,14 +390,14 @@ function boot() {
     if (!f || f.size > 200_000) return;
     const p = importProgress(await f.text());
     if (!p) {
-      toast('Ese archivo no es un progreso de Kodeboom.');
+      toast(U.badFile);
       return;
     }
     P = p;
     save(P);
     renderStats();
     openLevel(LEVELS.find((l) => l.id === P.last) ?? LEVELS[0]);
-    toast('Progreso cargado.');
+    toast(U.loaded);
   });
   renderStats();
   const fromHash = LEVELS.find((l) => `#${l.id}` === location.hash);

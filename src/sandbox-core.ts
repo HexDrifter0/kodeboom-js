@@ -122,7 +122,7 @@ export class FakeElement {
     this.dom.dirty = true;
   }
   addEventListener(type: string, fn: (ev: unknown) => void): void {
-    if (typeof fn !== 'function') throw new TypeError('addEventListener necesita una función como segundo argumento');
+    if (typeof fn !== 'function') throw new TypeError('addEventListener needs a function as its second argument');
     (this.listeners[type] ||= []).push(fn);
     this.dom.dirty = true;
   }
@@ -131,7 +131,7 @@ export class FakeElement {
     this.dom.dirty = true;
   }
   appendChild(child: FakeElement): FakeElement {
-    if (!(child instanceof FakeElement)) throw new TypeError("appendChild necesita un elemento creado con document.createElement");
+    if (!(child instanceof FakeElement)) throw new TypeError("appendChild needs an element made with document.createElement");
     child.parent = this;
     this.children.push(child);
     this.dom.dirty = true;
@@ -213,8 +213,8 @@ export class FakeDom {
     },
     createElement: (tag: string) => {
       const t = String(tag).toLowerCase();
-      if (!TAGS.has(t)) throw new TypeError(`Aquí solo se pueden crear: ${[...TAGS].join(', ')}`);
-      if (++this.count > MAX_ELEMENTS) throw new RangeError('Demasiados elementos: más de 300');
+      if (!TAGS.has(t)) throw new TypeError(`Only these tags can be created here: ${[...TAGS].join(', ')}`);
+      if (++this.count > MAX_ELEMENTS) throw new RangeError('Too many elements: more than 300');
       return new FakeElement(this, t);
     },
   };
@@ -243,7 +243,7 @@ export function show(v: unknown, depth = 0): string {
   if (typeof v === 'string') return depth === 0 ? v : JSON.stringify(v);
   if (v === undefined) return 'undefined';
   if (v === null) return 'null';
-  if (typeof v === 'function') return `ƒ ${(v as { name?: string }).name || 'anónima'}()`;
+  if (typeof v === 'function') return `ƒ ${(v as { name?: string }).name || 'anonymous'}()`;
   if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'bigint') return String(v);
   if (v instanceof FakeElement) return `<${v.tagName.toLowerCase()}${v.id ? ` id="${v.id}"` : ''}>`;
   if (depth > 2) return Array.isArray(v) ? '[…]' : '{…}';

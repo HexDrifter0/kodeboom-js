@@ -80,3 +80,6 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 .theme-opt:hover { background: var(--paper-2); }
 .theme-opt[aria-pressed='true'] { border-color: var(--ink); background: var(--paper-2); }
 .theme-sw { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
+
+html[data-i18n-wait] body { visibility: hidden; }
+.pickers { display: flex; gap: .4rem; align-items: center; }

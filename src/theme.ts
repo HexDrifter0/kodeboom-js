@@ -60,18 +60,18 @@ export function setChoice(choice: ThemeId): void {
 }
 
 // Theme picker: a button that opens a small menu of swatches.
-export function mountThemePicker(host: HTMLElement): void {
+export function mountThemePicker(host: HTMLElement, i18n: { label: string; menu: string; names?: Partial<Record<ThemeId, string>> } = { label: 'Tema', menu: 'Elige un tema' }): void {
   const btn = document.createElement('button');
   btn.className = 'btn btn-ghost theme-btn';
   btn.type = 'button';
   btn.setAttribute('aria-haspopup', 'true');
   btn.setAttribute('aria-expanded', 'false');
-  btn.textContent = '🎨 Tema';
+  btn.textContent = `🎨 ${i18n.label}`;
   const menu = document.createElement('div');
   menu.className = 'theme-menu';
   menu.hidden = true;
   menu.setAttribute('role', 'group');
-  menu.setAttribute('aria-label', 'Elige un tema');
+  menu.setAttribute('aria-label', i18n.menu);
   const render = () => {
     const cur = readChoice(localStorage);
     menu.replaceChildren(
@@ -83,7 +83,7 @@ export function mountThemePicker(host: HTMLElement): void {
         const sw = document.createElement('span');
         sw.className = 'theme-sw';
         sw.style.background = `linear-gradient(135deg, ${t.swatch[0]} 50%, ${t.swatch[1]} 50%)`;
-        b.append(sw, document.createTextNode(t.name));
+        b.append(sw, document.createTextNode(i18n.names?.[t.id] ?? t.name));
         b.addEventListener('click', () => {
           setChoice(t.id);
           render();

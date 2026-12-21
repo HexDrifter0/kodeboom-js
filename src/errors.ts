@@ -18,9 +18,42 @@ export interface FriendlyError {
 interface Rule {
   kind: string;
   test: (e: RawError) => RegExpMatchArray | boolean | null;
-  title: (m: RegExpMatchArray | null, e: RawError) => string;
-  hint: (m: RegExpMatchArray | null, e: RawError) => string;
+  // values for the {placeholders} in the translated text; `variant` picks an alternative title
+  vars?: (m: RegExpMatchArray | null, e: RawError) => Record<string, string>;
 }
+
+export interface ErrText {
+  title: string;
+  hint: string;
+  [variant: string]: string; // e.g. titleNoProp
+}
+export type ErrPack = Record<string, ErrText>; // kind -> texts, plus 'unknown'
+
+// Spanish is the source. Other languages come in through setErrorPack().
+export const ES_ERRORS: ErrPack = {
+  timeout: { title: 'Boom. Tu código se ha quedado dando vueltas para siempre y he tenido que pararlo.', hint: 'Seguramente es un bucle que nunca termina. Mira la condición: ¿llega a ser falsa alguna vez?' },
+  'unclosed-string': { title: 'Te has dejado unas comillas abiertas. Un texto empieza con " y tiene que acabar con ".', hint: 'Busca la línea con el texto y cierra las comillas. Las dos tienen que ser iguales: " con " o \' con \'.' },
+  'const-reassign': { title: 'Has intentado cambiar una const. Una const es como un tatuaje: no se cambia.', hint: 'Si el valor tiene que cambiar, declárala con let en vez de const.' },
+  'not-defined': { title: 'JavaScript no conoce a "{name}". Para él es un desconocido.', hint: 'O no la has creado con let/const, o está mal escrita. Ojo con mayúsculas: nombre y Nombre son distintos.' },
+  'before-init': { title: 'Estás usando "{name}" antes de crearla. Primero se compra la pizza, luego se come.', hint: 'Mueve la línea del let/const más arriba, antes de usarla.' },
+  'read-of-nothing': { title: 'Le estás pidiendo .{prop} a algo que es {what}. Es como abrir una nevera que no has comprado.', titleNoProp: 'Le estás pidiendo algo a {what}. Ahí no hay nada que abrir.', hint: 'Mira qué vale esa variable justo antes. Un console.log() delante te lo chiva.' },
+  'set-of-nothing': { title: 'Intentas poner .{prop} en algo que es {what}. No puedes pintar una pared que no existe.', hint: 'Si viene de getElementById, revisa que el id esté bien escrito.' },
+  'not-a-function': { title: '"{name}" no es una función, así que no la puedes llamar con ().', hint: 'Revisa cómo se escribe. Por ejemplo, es console.log y no console.lgo.' },
+  'missing-paren': { title: 'Falta cerrar algo: un ), un } o un ]. Todo lo que se abre, se cierra.', hint: 'Cuenta los ( y los ), y los { y los }. Tienen que salir los mismos.' },
+  'unexpected-token': { title: 'Hay algo que JavaScript no se esperaba ahí. Como una palabra suelta en mitad de una frase.', hint: 'Mira la línea marcada y la de antes. Muchas veces es una coma, un paréntesis o un + que sobra o falta.' },
+  'listener-not-fn': { title: 'Le has dado a addEventListener el RESULTADO de la función, no la función. Es como dar el ticket en vez del bocadillo.', hint: 'Quita los () del final: addEventListener("click", sumar), no sumar().' },
+  'invalid-array-length': { title: 'Has pedido un array de un tamaño imposible. Ni Ikea vende esa estantería.', hint: 'El tamaño tiene que ser un número entero, cero o positivo.' },
+  'stack-overflow': { title: 'Una función se llama a sí misma sin parar. Es un espejo delante de otro espejo.', hint: 'Tiene que haber un caso en el que la función deje de llamarse. Añade un if que pare.' },
+  'await-outside': { title: 'Has usado await fuera de una función async. await solo funciona dentro de async.', hint: 'Pon async delante de la función: async function cargar() { ... }' },
+  thrown: { title: 'Tu código ha lanzado su propio error: "{msg}".', hint: 'Eso lo has hecho tú con throw, o una función que lo hace a propósito. Lee el mensaje: dice qué pasa.' },
+  unknown: { title: 'Algo ha petado y ni yo sé muy bien qué. Pasa hasta en las mejores familias.', hint: 'Lee el error real de abajo: suele decir la línea. Prueba a quitar lo último que cambiaste.' },
+};
+
+let TEXT: ErrPack = ES_ERRORS;
+export function setErrorPack(p: ErrPack): void {
+  TEXT = p;
+}
+const fillT = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (x, k: string) => v[k] ?? x);
 
 const m = (re: RegExp) => (e: RawError) => e.message.match(re);
 
@@ -28,98 +61,72 @@ export const RULES: Rule[] = [
   {
     kind: 'timeout',
     test: (e) => e.name === 'Timeout',
-    title: () => 'Boom. Tu código se ha quedado dando vueltas para siempre y he tenido que pararlo.',
-    hint: () => 'Seguramente es un bucle que nunca termina. Mira la condición: ¿llega a ser falsa alguna vez?',
   },
   {
     kind: 'unclosed-string',
     test: (e) => e.name === 'SyntaxError' && /(unterminated string|Invalid or unexpected token|string literal contains an unescaped line break|unterminated string literal)/i.test(e.message),
-    title: () => 'Te has dejado unas comillas abiertas. Un texto empieza con " y tiene que acabar con ".',
-    hint: () => 'Busca la línea con el texto y cierra las comillas. Las dos tienen que ser iguales: " con " o \' con \'.',
   },
   {
     kind: 'const-reassign',
     test: m(/Assignment to constant variable|invalid assignment to const|Attempted to assign to readonly property/i),
-    title: () => 'Has intentado cambiar una const. Una const es como un tatuaje: no se cambia.',
-    hint: () => 'Si el valor tiene que cambiar, declárala con let en vez de const.',
   },
   {
     kind: 'not-defined',
     test: m(/^(?:'?)([\w$]+)(?:'?) is not defined|^(?:ReferenceError: )?can't find variable: ([\w$]+)/i),
-    title: (mm) => `JavaScript no conoce a "${(mm && (mm[1] || mm[2])) || '?'}". Para él es un desconocido.`,
-    hint: () => 'O no la has creado con let/const, o está mal escrita. Ojo con mayúsculas: nombre y Nombre son distintos.',
+    vars: (mm) => ({ name: (mm && (mm[1] || mm[2])) || '?' }),
   },
   {
     kind: 'before-init',
     test: m(/Cannot access '([\w$]+)' before initialization|can't access lexical declaration '?([\w$]+)'? before initialization/i),
-    title: (mm) => `Estás usando "${(mm && (mm[1] || mm[2])) || '?'}" antes de crearla. Primero se compra la pizza, luego se come.`,
-    hint: () => 'Mueve la línea del let/const más arriba, antes de usarla.',
+    vars: (mm) => ({ name: (mm && (mm[1] || mm[2])) || '?' }),
   },
   {
     kind: 'read-of-nothing',
     test: m(/Cannot read propert(?:y|ies) of (undefined|null)(?: \(reading '([^']*)'\))?|(undefined|null) is not an object|can't access property "?([^",]*)"?,? .* is (undefined|null)|^(.+?) is (undefined|null)$/i),
-    title: (mm) => {
+    vars: (mm) => {
       const what = mm ? mm[1] || mm[3] || mm[5] || mm[7] || 'undefined' : 'undefined';
       const prop = mm ? mm[2] || mm[4] : undefined;
-      return prop
-        ? `Le estás pidiendo .${prop} a algo que es ${what}. Es como abrir una nevera que no has comprado.`
-        : `Le estás pidiendo algo a ${what}. Ahí no hay nada que abrir.`;
+      return (prop ? { what, prop } : { what, variant: 'titleNoProp' }) as Record<string, string>;
     },
-    hint: () => 'Mira qué vale esa variable justo antes. Un console.log() delante te lo chiva.',
   },
   {
     kind: 'set-of-nothing',
     test: m(/Cannot set propert(?:y|ies) of (undefined|null)(?: \(setting '([^']*)'\))?/i),
-    title: (mm) => `Intentas poner .${(mm && mm[2]) || 'algo'} en algo que es ${(mm && mm[1]) || 'null'}. No puedes pintar una pared que no existe.`,
-    hint: () => 'Si viene de getElementById, revisa que el id esté bien escrito.',
+    vars: (mm) => ({ prop: (mm && mm[2]) || '?', what: (mm && mm[1]) || 'null' }),
   },
   {
     kind: 'not-a-function',
     test: m(/([\w$.\[\]'"()]+) is not a function/i),
-    title: (mm) => `"${(mm && mm[1]) || '?'}" no es una función, así que no la puedes llamar con ().`,
-    hint: () => 'Revisa cómo se escribe. Por ejemplo, es console.log y no console.lgo.',
+    vars: (mm) => ({ name: (mm && mm[1]) || '?' }),
   },
   {
     kind: 'missing-paren',
     test: (e) => e.name === 'SyntaxError' && /(missing \) after argument list|expected '\)'|missing \)|Unexpected end of input|expected expression, got end of script|Unexpected EOF|Unexpected token '\}'|missing \} )/i.test(e.message),
-    title: () => 'Falta cerrar algo: un ), un } o un ]. Todo lo que se abre, se cierra.',
-    hint: () => 'Cuenta los ( y los ), y los { y los }. Tienen que salir los mismos.',
   },
   {
     kind: 'unexpected-token',
     test: (e) => e.name === 'SyntaxError' && /Unexpected (token|identifier|number|string)|unexpected token|expected/i.test(e.message),
-    title: () => 'Hay algo que JavaScript no se esperaba ahí. Como una palabra suelta en mitad de una frase.',
-    hint: () => 'Mira la línea marcada y la de antes. Muchas veces es una coma, un paréntesis o un + que sobra o falta.',
   },
   {
     kind: 'listener-not-fn',
-    test: m(/addEventListener necesita una función/i),
-    title: () => 'Le has dado a addEventListener el RESULTADO de la función, no la función. Es como dar el ticket en vez del bocadillo.',
-    hint: () => 'Quita los () del final: addEventListener("click", sumar), no sumar().',
+    test: m(/addEventListener (?:necesita|needs) a? ?(?:una )?function|addEventListener necesita una función/i),
   },
   {
     kind: 'invalid-array-length',
     test: m(/Invalid array length/i),
-    title: () => 'Has pedido un array de un tamaño imposible. Ni Ikea vende esa estantería.',
-    hint: () => 'El tamaño tiene que ser un número entero, cero o positivo.',
   },
   {
     kind: 'stack-overflow',
     test: m(/Maximum call stack size exceeded|too much recursion/i),
-    title: () => 'Una función se llama a sí misma sin parar. Es un espejo delante de otro espejo.',
-    hint: () => 'Tiene que haber un caso en el que la función deje de llamarse. Añade un if que pare.',
   },
   {
     kind: 'await-outside',
     test: m(/await is only valid in async functions|await is only valid in async function/i),
-    title: () => 'Has usado await fuera de una función async. await solo funciona dentro de async.',
-    hint: () => 'Pon async delante de la función: async function cargar() { ... }',
   },
   {
     kind: 'thrown',
     test: (e) => e.name === 'Error',
-    title: (_m, e) => `Tu código ha lanzado su propio error: "${e.message}".`,
-    hint: () => 'Eso lo has hecho tú con throw, o una función que lo hace a propósito. Lee el mensaje: dice qué pasa.',
+    vars: (_m, e) => ({ msg: e.message }),
   },
 ];
 
@@ -128,13 +135,16 @@ export function friendly(e: RawError): FriendlyError {
     const res = r.test(e);
     if (res) {
       const mm = typeof res === 'object' ? res : null;
-      return { kind: r.kind, title: r.title(mm, e), hint: r.hint(mm, e), real: `${e.name}: ${e.message}`, line: e.line };
+      const v = r.vars?.(mm, e) ?? {};
+      const t = TEXT[r.kind] ?? ES_ERRORS[r.kind];
+      const title = (v.variant && t[v.variant]) || t.title;
+      return { kind: r.kind, title: fillT(title, v), hint: fillT(t.hint, v), real: `${e.name}: ${e.message}`, line: e.line };
     }
   }
   return {
     kind: 'unknown',
-    title: 'Algo ha petado y ni yo sé muy bien qué. Pasa hasta en las mejores familias.',
-    hint: 'Lee el error real de abajo: suele decir la línea. Prueba a quitar lo último que cambiaste.',
+    title: (TEXT.unknown ?? ES_ERRORS.unknown).title,
+    hint: (TEXT.unknown ?? ES_ERRORS.unknown).hint,
     real: `${e.name}: ${e.message}`,
     line: e.line,
   };

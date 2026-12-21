@@ -9,8 +9,26 @@ export interface Stage {
   check?: string; // JS run after the learner's code, same scope; its return value lands in result.check
   pass: (r: RunResult, code: string) => boolean;
   win: string; // message when passed
-  nudge?: (r: RunResult, code: string) => string | null; // optional extra hint when not passed
+  nudge?: (r: RunResult, code: string) => Nudge; // optional extra hint when not passed: index into `nudges`
+  nudges?: string[]; // the hint texts (Spanish source; translated in locales/)
 }
+export type Nudge = { i: number; v?: Record<string, string | number> } | null;
+const N = (i: number, v?: Record<string, string | number>): Nudge => ({ i, v });
+
+// ---- code words per language ----
+// Starter code, checks, DOM and mock data use Spanish words. Each language maps them
+// (e.g. mochila -> backpack) so the code reads naturally. W() translates literals the
+// checks compare against, tok() translates whole code strings. Same map both ways, so
+// a level stays solvable whatever the map contains.
+let CODE: Record<string, string> = {};
+let CODE_RE: RegExp | null = null;
+export function setCodeMap(map: Record<string, string>): void {
+  CODE = map;
+  const keys = Object.keys(map).sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  CODE_RE = keys.length ? new RegExp(`(?<![\\p{L}\\p{N}_$])(?:${keys.join('|')})(?![\\p{L}\\p{N}_$])`, 'gu') : null;
+}
+export const W = (s: string): string => CODE[s] ?? s;
+export const tok = (s: string): string => (CODE_RE ? s.replace(CODE_RE, (m) => CODE[m] ?? m) : s);
 
 export interface Level {
   id: string;
@@ -53,9 +71,10 @@ export const LEVELS: Level[] = [
     },
     fixIt: {
       goal: 'Arréglalo y haz que la consola diga exactamente: Hola, Kodeboom',
-      pass: (r) => ok(r) && has(r, 'Hola, Kodeboom'),
+      pass: (r) => ok(r) && has(r, W('Hola, Kodeboom')),
       win: 'Funciona. Acabas de escribir tu primer programa.',
-      nudge: (r) => (ok(r) ? 'Casi. Tiene que salir justo: Hola, Kodeboom (con la coma y la K mayúscula).' : null),
+      nudge: (r) => (ok(r) ? N(0) : null),
+      nudges: ['Casi. Tiene que salir justo: Hola, Kodeboom (con la coma y la K mayúscula).'],
     },
   },
   {
@@ -75,9 +94,10 @@ export const LEVELS: Level[] = [
     },
     fixIt: {
       goal: 'Arréglalo y quítale todas las vidas: la consola tiene que acabar diciendo "Te quedan 0 vidas".',
-      pass: (r) => ok(r) && lastLog(r) === 'Te quedan 0 vidas',
+      pass: (r) => ok(r) && lastLog(r) === W('Te quedan 0 vidas'),
       win: 'Game over, pero del bueno. Has cambiado una variable a tu gusto.',
-      nudge: () => 'Pista: resta más vidas, o pon vidas = 0 antes del console.log.',
+      nudge: () => N(0),
+      nudges: ['Pista: resta más vidas, o pon vidas = 0 antes del console.log.'],
     },
   },
   {
@@ -101,7 +121,8 @@ export const LEVELS: Level[] = [
       check: 'return { tipoA: typeof a };',
       pass: (r, c) => ok(r) && lastLog(r) === '7' && chk<{ tipoA: string }>(r).tipoA === 'string' && /Number\s*\(|parseInt\s*\(|parseFloat\s*\(/.test(code0(c)),
       win: 'Has domado los tipos. 5 + 2 vuelve a ser 7.',
-      nudge: (r) => (chk<{ tipoA?: string }>(r).tipoA === 'number' ? 'Tramposo 😄 El 5 tiene que seguir entre comillas. Convierte con Number(a).' : 'Pista: console.log(Number(a) + b);'),
+      nudge: (r) => (chk<{ tipoA?: string }>(r).tipoA === 'number' ? N(0) : N(1)),
+      nudges: ['Tramposo 😄 El 5 tiene que seguir entre comillas. Convierte con Number(a).', 'Pista: console.log(Number(a) + b);'],
     },
   },
   {
@@ -117,7 +138,7 @@ export const LEVELS: Level[] = [
     starter: 'let edad = 15;\n\nif (edad === 18) {\n  console.log("Tienes 18");\n} else {\n  console.log("No tienes 18");\n}\n',
     breakIt: {
       goal: 'Rómpelo: cambia `===` por un solo `=` y mira qué dice con edad 15.',
-      pass: (r, c) => ok(r) && hasAssignInIf(c) && has(r, 'Tienes 18'),
+      pass: (r, c) => ok(r) && hasAssignInIf(c) && has(r, W('Tienes 18')),
       win: 'Te ha mentido sin pestañear: has GUARDADO 18 en vez de comparar. Bug silencioso desbloqueado.',
     },
     fixIt: {
@@ -125,7 +146,8 @@ export const LEVELS: Level[] = [
       check: 'return { a: puedeEntrar(18, true), b: puedeEntrar(17, true), c: puedeEntrar(30, false), d: puedeEntrar(40, true) };',
       pass: (r) => ok(r) && same(r.check, { a: true, b: false, c: false, d: true }),
       win: 'Portero contratado. Ya manejas if, comparaciones y &&.',
-      nudge: (r) => (kind(r) === 'not-defined' ? null : 'Pista: function puedeEntrar(edad, entrada) { return edad >= 18 && entrada === true; }'),
+      nudge: (r) => (kind(r) === 'not-defined' ? null : N(0)),
+      nudges: ['Pista: function puedeEntrar(edad, entrada) { return edad >= 18 && entrada === true; }'],
     },
   },
   {
@@ -148,7 +170,8 @@ export const LEVELS: Level[] = [
       goal: 'Haz que salgan los números pares del 2 al 20 (2, 4, 6... 20), uno por línea. Ni uno más, ni uno menos.',
       pass: (r, c) => ok(r) && same(logs(r), ['2', '4', '6', '8', '10', '12', '14', '16', '18', '20']) && /\b(for|while)\b/.test(code0(c)),
       win: 'Exacto. Ni un número de más. El error de "uno de más" ya no te pilla.',
-      nudge: (r) => (ok(r) ? `Salen ${r.logs.length} líneas. Tienen que ser 10: del 2 al 20 de dos en dos.` : null),
+      nudge: (r) => (ok(r) ? N(0, { n: r.logs.length }) : null),
+      nudges: ['Salen {n} líneas. Tienen que ser 10: del 2 al 20 de dos en dos.'],
     },
   },
   {
@@ -172,7 +195,8 @@ export const LEVELS: Level[] = [
       check: 'return [precioFinal(100, 20), precioFinal(50, 0), precioFinal(80, 50), precioFinal(10, 100)];',
       pass: (r) => ok(r) && same(r.check, [80, 50, 40, 0]),
       win: 'Máquina de rebajas funcionando. Black Friday te debe una.',
-      nudge: () => 'Pista: return precio - precio * descuento / 100;',
+      nudge: () => N(0),
+      nudges: ['Pista: return precio - precio * descuento / 100;'],
     },
   },
   {
@@ -193,13 +217,11 @@ export const LEVELS: Level[] = [
     },
     fixIt: {
       goal: 'Crea `gritos` con .map(): las mismas cosas en MAYÚSCULAS. La mochila original no se toca.',
-      check: 'return { gritos: typeof gritos === "undefined" ? null : gritos, mochila };',
-      pass: (r, c) => ok(r) && same(chk(r), { gritos: ['ESPADA', 'POCIÓN', 'MAPA'], mochila: ['espada', 'poción', 'mapa'] }) && /\.map\s*\(/.test(code0(c)),
+      check: 'return { _g: typeof gritos === "undefined" ? null : gritos, _m: mochila };',
+      pass: (r, c) => ok(r) && same(chk(r), { _g: ['ESPADA', 'POCIÓN', 'MAPA'].map(W), _m: ['espada', 'poción', 'mapa'].map(W) }) && /\.map\s*\(/.test(code0(c)),
       win: 'Lista nueva, original intacta. Así trabajan los pros.',
-      nudge: (r) =>
-        Array.isArray(chk<{ gritos?: unknown }>(r).gritos) && (chk<{ gritos: unknown[] }>(r).gritos).includes(undefined as never)
-          ? '¿Te sale undefined dentro? Dentro del map necesitas return (o una flecha sin llaves).'
-          : 'Pista: const gritos = mochila.map(cosa => cosa.toUpperCase());',
+      nudge: (r) => (Array.isArray(chk<{ _g?: unknown }>(r)._g) && chk<{ _g: unknown[] }>(r)._g.some((x) => x === null || x === undefined) ? N(0) : N(1)),
+      nudges: ['¿Te sale undefined dentro? Dentro del map necesitas return (o una flecha sin llaves).', 'Pista: const gritos = mochila.map(cosa => cosa.toUpperCase());'],
     },
   },
   {
@@ -220,10 +242,11 @@ export const LEVELS: Level[] = [
     },
     fixIt: {
       goal: 'Crea `const fuerza` con la fuerza del escudo, usando ?. y ?? para que valga 0 si no hay escudo.',
-      check: 'return { fuerza };',
-      pass: (r, c) => ok(r) && same(chk(r), { fuerza: 0 }) && /\?\./.test(code0(c)) && /\?\?/.test(code0(c)),
+      check: 'return { _f: fuerza };',
+      pass: (r, c) => ok(r) && same(chk(r), { _f: 0 }) && /\?\./.test(code0(c)) && /\?\?/.test(code0(c)),
       win: 'Código a prueba de cajas vacías. Esto te va a salvar la vida mil veces.',
-      nudge: () => 'Pista: const fuerza = jugador.escudo?.fuerza ?? 0;',
+      nudge: () => N(0),
+      nudges: ['Pista: const fuerza = jugador.escudo?.fuerza ?? 0;'],
     },
   },
   {
@@ -246,7 +269,8 @@ export const LEVELS: Level[] = [
       check: 'const a = crearContador(); const b = crearContador(); return [a(), a(), a(), b()];',
       pass: (r) => ok(r) && same(r.check, [1, 2, 3, 1]),
       win: 'Cada contador recuerda su cuenta. Has hecho tu primer closure.',
-      nudge: () => 'Pista: function crearContador() { let n = 0; return () => { n++; return n; }; }',
+      nudge: () => N(0),
+      nudges: ['Pista: function crearContador() { let n = 0; return () => { n++; return n; }; }'],
     },
   },
   {
@@ -272,9 +296,10 @@ export const LEVELS: Level[] = [
     fixIt: {
       goal: 'Arregla el id y, además, mete 3 cosas en la lista (#lista) con un bucle, createElement("li") y appendChild.',
       check: 'const l = document.getElementById("lista"); return { n: l ? l.children.length : -1, t: document.getElementById("titulo")?.textContent };',
-      pass: (r, c) => ok(r) && chk<{ n: number }>(r).n === 3 && chk<{ t: string }>(r).t !== 'Hola' && /createElement/.test(code0(c)) && /appendChild|append\s*\(/.test(code0(c)),
+      pass: (r, c) => ok(r) && chk<{ n: number }>(r).n === 3 && chk<{ t: string }>(r).t !== W('Hola') && /createElement/.test(code0(c)) && /appendChild|append\s*\(/.test(code0(c)),
       win: 'Has construido trozos de página con código. Esto es lo que hace cualquier web.',
-      nudge: () => 'Pista: for (const cosa of ["a","b","c"]) { const li = document.createElement("li"); li.textContent = cosa; lista.appendChild(li); }',
+      nudge: () => N(0),
+      nudges: ['Pista: for (const cosa of ["a","b","c"]) { const li = document.createElement("li"); li.textContent = cosa; lista.appendChild(li); }'],
     },
   },
   {
@@ -301,9 +326,10 @@ export const LEVELS: Level[] = [
       goal: 'Arréglalo y haz que al llegar a 5 clics el contador diga "¡BOOM!" en vez del número.',
       check:
         'const b = document.getElementById("boton"); const out = []; for (let i = 0; i < 6; i++) { b.listeners.click?.forEach(f => f({ type: "click", target: b })); out.push(document.getElementById("contador").textContent); } return out;',
-      pass: (r) => ok(r) && Array.isArray(r.check) && (r.check as string[])[3] === '4' && (r.check as string[])[4] === '¡BOOM!',
+      pass: (r) => ok(r) && Array.isArray(r.check) && (r.check as string[])[3] === '4' && (r.check as string[])[4] === W('¡BOOM!'),
       win: '¡BOOM! Has hecho una página que reacciona a la gente.',
-      nudge: () => 'Pista: dentro de sumar, if (clics >= 5) { contador.textContent = "¡BOOM!"; } else { contador.textContent = clics; }',
+      nudge: () => N(0),
+      nudges: ['Pista: dentro de sumar, if (clics >= 5) { contador.textContent = "¡BOOM!"; } else { contador.textContent = clics; }'],
     },
   },
   {
@@ -332,9 +358,10 @@ export const LEVELS: Level[] = [
     },
     fixIt: {
       goal: 'Arréglalo y añade otra carga de "/api/roto" (que falla) dentro de un try/catch que escriba "Sin conexión" en la consola.',
-      pass: (r, c) => ok(r) && has(r, 'Nova') && has(r, 'Sin conexión') && /\btry\b/.test(code0(c)) && /\bcatch\b/.test(code0(c)),
+      pass: (r, c) => ok(r) && has(r, W('Nova')) && has(r, W('Sin conexión')) && /\btry\b/.test(code0(c)) && /\bcatch\b/.test(code0(c)),
       win: 'Has manejado internet de verdad: esperar, y no petar cuando falla.',
-      nudge: () => 'Pista: try { await fetch("/api/roto"); } catch (e) { console.log("Sin conexión"); }',
+      nudge: () => N(0),
+      nudges: ['Pista: try { await fetch("/api/roto"); } catch (e) { console.log("Sin conexión"); }'],
     },
   },
   {
@@ -376,13 +403,67 @@ return { a, b, c, d, h };`,
       nudge: (r) => {
         const k = chk<{ a?: number; b?: number; c?: number; d?: number; h?: number }>(r);
         if (!ok(r)) return null;
-        if (k.a !== 10) return `Tras 10 BOOM tengo ${k.a} puntos. Deberían ser 10.`;
-        if (k.b !== 0) return `Tras la mejora tengo ${k.b}. Tiene que restar 10.`;
-        if (k.c !== 6) return `Tras 3 BOOM mejorados tengo ${k.c}. Con la mejora cada BOOM vale 2, así que 6.`;
-        if (k.d !== 6) return 'Con 6 puntos la mejora no se puede comprar: no debería restar nada.';
-        if (k.h !== 1) return `En el historial hay ${k.h} cosas. Debería haber 1: solo una mejora salió bien.`;
+        if (k.a !== 10) return N(0, { n: String(k.a) });
+        if (k.b !== 0) return N(1, { n: String(k.b) });
+        if (k.c !== 6) return N(2, { n: String(k.c) });
+        if (k.d !== 6) return N(3);
+        if (k.h !== 1) return N(4, { n: String(k.h) });
         return null;
       },
+      nudges: [
+        'Tras 10 BOOM tengo {n} puntos. Deberían ser 10.',
+        'Tras la mejora tengo {n}. Tiene que restar 10.',
+        'Tras 3 BOOM mejorados tengo {n}. Con la mejora cada BOOM vale 2, así que 6.',
+        'Con 6 puntos la mejora no se puede comprar: no debería restar nada.',
+        'En el historial hay {n} cosas. Debería haber 1: solo una mejora salió bien.',
+      ],
     },
   },
 ];
+
+// ---- translation overlay ----
+export interface LevelText {
+  title: string;
+  tag: string;
+  learn: string[];
+  breakGoal: string;
+  breakWin: string;
+  fixGoal: string;
+  fixWin: string;
+  breakNudges?: string[];
+  fixNudges?: string[];
+}
+export type LevelsPack = Record<string, LevelText>;
+
+export function textOf(l: Level): LevelText {
+  return {
+    title: l.title, tag: l.tag, learn: l.learn,
+    breakGoal: l.breakIt.goal, breakWin: l.breakIt.win, fixGoal: l.fixIt.goal, fixWin: l.fixIt.win,
+    ...(l.breakIt.nudges ? { breakNudges: l.breakIt.nudges } : {}),
+    ...(l.fixIt.nudges ? { fixNudges: l.fixIt.nudges } : {}),
+  };
+}
+
+// Levels in another language: text from the pack, code words from the map.
+export function localizeLevels(pack: LevelsPack | null, code: Record<string, string>): Level[] {
+  setCodeMap(code);
+  const tj = <T>(x: T): T => JSON.parse(tok(JSON.stringify(x))) as T;
+  return LEVELS.map((l) => {
+    const t = pack?.[l.id] ?? textOf(l);
+    return {
+      ...l,
+      title: t.title, tag: t.tag, learn: t.learn,
+      starter: tok(l.starter),
+      dom: l.dom && tj(l.dom),
+      mock: l.mock && tj(l.mock),
+      breakIt: { ...l.breakIt, goal: t.breakGoal, win: t.breakWin, check: l.breakIt.check && tok(l.breakIt.check), nudges: t.breakNudges ?? l.breakIt.nudges },
+      fixIt: { ...l.fixIt, goal: t.fixGoal, win: t.fixWin, check: l.fixIt.check && tok(l.fixIt.check), nudges: t.fixNudges ?? l.fixIt.nudges },
+    };
+  });
+}
+
+export function nudgeText(st: Stage, n: Nudge): string | null {
+  if (!n) return null;
+  const s = st.nudges?.[n.i];
+  return s ? s.replace(/\{(\w+)\}/g, (m, k: string) => (n.v && k in n.v ? String(n.v[k]) : m)) : null;
+}

@@ -36,7 +36,7 @@ function flushDom() {
 function makeConsole() {
   const emit = (level: string) => (...args: unknown[]) => {
     if (++logCount > 500) {
-      if (logCount === 501) post({ type: 'log', level: 'warn', text: '… (demasiados mensajes, corto aquí)' });
+      if (logCount === 501) post({ type: 'log', level: 'warn', text: '… (too many messages, stopping here)' });
       return;
     }
     post({ type: 'log', level, text: args.map((a) => show(a)).join(' ') });
@@ -51,7 +51,7 @@ function makeFetch(mock: Record<string, unknown> = {}) {
       setTimeout(() => {
         const key = String(url);
         if (!(key in mock)) {
-          reject(new Error(`404: no hay nada en "${key}"`));
+          reject(new Error(`404: nothing at "${key}"`));
           return;
         }
         const data = mock[key];

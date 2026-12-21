@@ -55,7 +55,7 @@ export class Runner {
       };
       const timer = setTimeout(() => {
         this.stop();
-        finish({ error: { name: 'Timeout', message: 'El código tardó demasiado (¿bucle infinito?)' } });
+        finish({ error: { name: 'Timeout', message: 'Code took too long (infinite loop?)' } });
       }, opts.timeoutMs ?? 2000);
       w.onmessage = (ev: MessageEvent) => {
         if (w !== this.worker && !finished) return;
@@ -101,7 +101,7 @@ export class Runner {
     clearTimeout(this.evTimer);
     this.evTimer = setTimeout(() => {
       this.stop();
-      this.opts?.onAsyncError?.({ name: 'Timeout', message: 'El botón se ha quedado colgado (¿bucle infinito?)' });
+      this.opts?.onAsyncError?.({ name: 'Timeout', message: 'Event handler took too long (infinite loop?)' });
     }, 1500);
     w.postMessage({ type: kind, id, value });
   }
